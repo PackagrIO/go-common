@@ -40,6 +40,9 @@ func (g *scmGithub) Init(pipelineData *pipeline.Data, myConfig config.BaseInterf
 
 	g.Config = myConfig
 	g.Config.SetDefault(config.PACKAGR_SCM_GITHUB_ACCESS_TOKEN_TYPE, "user")
+	// preserves the existing behavior of always publishing releases as "latest".
+	// can be overridden to "false" or "legacy", per https://docs.github.com/en/rest/releases/releases#create-a-release
+	g.Config.SetDefault(config.PACKAGR_SCM_GITHUB_RELEASE_MAKE_LATEST, "true")
 
 	ctx := context.Background()
 
@@ -287,7 +290,9 @@ func (g *scmGithub) Publish() error {
 	parts := strings.Split(g.Config.GetString(config.PACKAGR_SCM_REPO_FULL_NAME), "/")
 	version := fmt.Sprintf("v%s", g.PipelineData.ReleaseVersion)
 
-	log.Printf("Creating new release for `%s/%s` with version: `%s` on commit: `%s`. Commit message: `%s`", parts[0], parts[1], version, releaseSha, releaseBody)
+	makeLatest := g.Config.GetString(config.PACKAGR_SCM_GITHUB_RELEASE_MAKE_LATEST)
+
+	log.Printf("Creating new release for `%s/%s` with version: `%s` on commit: `%s`, make_latest: `%s`. Commit message: `%s`", parts[0], parts[1], version, releaseSha, makeLatest, releaseBody)
 
 	releaseData, _, rerr := g.Client.Repositories.CreateRelease(
 		ctx,
@@ -298,6 +303,7 @@ func (g *scmGithub) Publish() error {
 			Body:            &releaseBody,
 			TagName:         &version,
 			Name:            &version,
+			MakeLatest:      &makeLatest,
 		},
 	)
 	if rerr != nil {
